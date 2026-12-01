@@ -69,7 +69,7 @@ import { repositories } from '@/lib/api/repositories';
 import { qk } from '@/lib/query/keys';
 import { effectiveFit, fitStyle, FIT_THRESHOLD } from '@/lib/screening';
 import { sendTestEmail, sendCustomEmail } from '@/lib/api/notifications';
-import { pushCalendarEvent } from '@/lib/api/calendar';
+import { pushCalendarEvent, deleteCalendarEvent } from '@/lib/api/calendar';
 import { BRAND } from '@/lib/brand';
 import {
   ASSIGNMENT_MAX_MARKS,
@@ -97,6 +97,7 @@ import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { ScreeningCallReport } from '@/components/ScreeningCallReport';
 import { StartScreeningCallDialog } from '@/components/StartScreeningCallDialog';
+import { ResetCandidateStepsModal } from '@/components/ResetCandidateStepsModal';
 import {
   Sheet,
   SheetContent,
@@ -314,6 +315,10 @@ export default function CandidateDetailPage() {
   const [sendTest, setSendTest] = useState<{ kind: 'iq' | 'assignment'; id: string; url: string } | null>(
     null,
   );
+  // One common "Reset steps" modal (header) — HR picks any mix of pipeline
+  // steps and every selected one is wiped back to its default empty state.
+  const [resetOpen, setResetOpen] = useState(false);
+  const [resetting, setResetting] = useState(false);
   useEffect(() => {
     if (!candidate) return;
     setStepIn(false);
@@ -1671,6 +1676,150 @@ export default function CandidateDetailPage() {
       .catch(() => toast.error('Could not load the result email — try again from the candidate\'s stage.'));
   };
 
+  // ---- Reset steps (header) ----
+  // Which pipeline steps currently have anything recorded — drives which
+  // checkboxes are selectable in the reset modal below.
+  const resetHasData: Record<string, boolean> = {
+    Screening:
+      Boolean(candidate.screeningReview) ||
+      Boolean(candidate.fitRatingOverride) ||
+      Boolean(candidate.stageDecisions?.Screening),
+    'HR Call': Boolean(candidate.hrCall) || hrCallReached || Boolean(candidate.stageDecisions?.['HR Call']),
+    'Interview Schedule': interviewReached || Boolean(candidate.stageDecisions?.['Interview Schedule']),
+    'IQ Test': iqReached || Boolean(candidate.stageDecisions?.['IQ Test']),
+    Assessment: asgReached || Boolean(candidate.stageDecisions?.Assessment),
+    'Physical Interview':
+      interviewConducted ||
+      Boolean(candidate.stageDecisions?.['Physical Interview']) ||
+      myKitSends.some(k => k.status === 'Completed'),
+    Decision: decided || offerShortlisted || Boolean(candidate.stageDecisions?.Decision),
+  };
+
+  /**
+   * Clear every selected step's own recorded data — cancelling/deleting the
+   * schedules, interviews and test invites that back it — then write every
+   * candidate-level field change as a SINGLE PUT (`update.mutateAsync`, not a
+   * PATCH): the backend's PATCH merges keys into the existing document, so a
+   * `delete`d field would silently survive; a PUT replaces the whole document
+   * with exactly what we send, so a deleted key is actually gone.
+   */
+  const resetStages = async (labels: string[]) => {
+    if (!labels.length) return;
+    setResetting(true);
+    try {
+      const patch = { ...candidate, stageDecisions: { ...(candidate.stageDecisions ?? {}) } };
+      const sideEffects: Promise<unknown>[] = [];
+
+      for (const label of labels) {
+        const decision = patch.stageDecisions[label];
+        // Undo whatever candidate-level status this stage's own decision
+        // caused — but only when the current status still matches that
+        // decision, so resetting one stage never clobbers a status another,
+        // untouched stage is responsible for.
+        if (decision === 'Rejected' && patch.status === 'Rejected') {
+          patch.status = 'Under Review';
+          delete patch.decidedAt;
+        } else if (decision === 'On Hold' && patch.status === 'On Hold') {
+          patch.status = 'Under Review';
+        } else if (label === 'Screening' && decision === 'Accepted' && patch.status === 'Moved to HR Call') {
+          patch.status = 'Under Review';
+        } else if (
+          label === 'Decision' &&
+          (patch.status === 'Selected' || patch.status === 'Offer Shortlisted')
+        ) {
+          patch.status = 'Under Review';
+          delete patch.decidedAt;
+        }
+        delete patch.stageDecisions[label];
+
+        if (label === 'Screening') {
+          delete patch.screeningReview;
+          delete patch.fitRatingOverride;
+        }
+
+        if (label === 'HR Call') {
+          delete patch.hrCall;
+          mySchedules
+            .filter(s => s.type === 'HR Call')
+            .forEach(s => sideEffects.push(repositories.schedules.remove(s.id)));
+        }
+
+        if (label === 'Interview Schedule') {
+          // Cancel (not just un-schedule) every active interview — same effect
+          // as the per-stage "Cancel interview" action, best-effort on the
+          // calendar side so a sync hiccup never blocks the reset itself.
+          myInterviews
+            .filter(iv => iv.status !== 'Cancelled')
+            .forEach(iv => {
+              sideEffects.push(
+                repositories.interviews.patch(iv.id, { status: 'Cancelled' }).then(() => {
+                  deleteCalendarEvent(iv.id).catch(() => {});
+                  deleteCalendarEvent(`${iv.id}-interviewer`).catch(() => {});
+                }),
+              );
+            });
+          mySchedules
+            .filter(s => s.type === 'Interview')
+            .forEach(s => sideEffects.push(repositories.schedules.remove(s.id)));
+        }
+
+        if (label === 'IQ Test') {
+          myIq.forEach(t => sideEffects.push(repositories.iqTests.remove(t.id)));
+          myInvites
+            .filter(i => i.kind === 'iq')
+            .forEach(i => sideEffects.push(repositories.testInvites.remove(i.id)));
+          mySchedules
+            .filter(s => s.type === 'IQ Test')
+            .forEach(s => sideEffects.push(repositories.schedules.remove(s.id)));
+        }
+
+        if (label === 'Assessment') {
+          myInvites
+            .filter(i => i.kind === 'assessment' || i.kind === 'assignment' || i.kind === 'take-home')
+            .forEach(i => sideEffects.push(repositories.testInvites.remove(i.id)));
+          mySchedules
+            .filter(s => s.type === 'Assessment')
+            .forEach(s => sideEffects.push(repositories.schedules.remove(s.id)));
+        }
+
+        if (label === 'Physical Interview') {
+          // Leave the interview itself scheduled (that's the Interview
+          // Schedule step's own data) — only undo the CONDUCTED part: the
+          // grading, the interviewer's answers, and a Completed status.
+          myInterviews
+            .filter(iv => iv.status !== 'Cancelled')
+            .forEach(iv =>
+              sideEffects.push(
+                repositories.interviews.patch(iv.id, {
+                  status: iv.status === 'Completed' ? 'Scheduled' : iv.status,
+                  grading: null,
+                  questionResponses: [],
+                  interviewerRemarks: null,
+                  hrRemarks: null,
+                } as unknown as Partial<Interview>),
+              ),
+            );
+        }
+        // Decision needs nothing beyond the stageDecisions/status handling above.
+      }
+
+      await Promise.all(sideEffects);
+      await update.mutateAsync(patch);
+
+      qc.invalidateQueries({ queryKey: qk.schedules.all });
+      qc.invalidateQueries({ queryKey: qk.interviews.all });
+      qc.invalidateQueries({ queryKey: qk.iqTests.all });
+      qc.invalidateQueries({ queryKey: qk.testInvites.all });
+
+      setResetOpen(false);
+      toast.success(`Reset ${labels.length} step${labels.length === 1 ? '' : 's'}: ${labels.join(', ')}.`);
+    } catch {
+      toast.error('Could not reset all the selected steps — try again.');
+    } finally {
+      setResetting(false);
+    }
+  };
+
   // The email half of an HR Call rejection — split out from the state write
   // (setStageDecision) so the HR-call-form save path can fold the decision
   // into its own patch and still reuse this for just the email (see
@@ -2382,6 +2531,14 @@ export default function CandidateDetailPage() {
         onSave={updated => update.mutate(updated)}
       />
 
+      <ResetCandidateStepsModal
+        open={resetOpen}
+        onClose={() => setResetOpen(false)}
+        onConfirm={resetStages}
+        busy={resetting}
+        hasData={resetHasData}
+      />
+
       {/* Read-only candidate details (opened by the header name/avatar) — no
           edit or actions, just every detail incl. the LinkedIn URL. */}
       <Dialog open={profileOpen} onOpenChange={setProfileOpen}>
@@ -2660,6 +2817,14 @@ export default function CandidateDetailPage() {
             className="inline-flex items-center gap-1.5 rounded-md border border-emerald-200 bg-surface px-3 py-2 text-xs font-semibold text-emerald-700 transition hover:bg-emerald-50 disabled:cursor-not-allowed disabled:border-gray-200 disabled:text-gray-400 disabled:hover:bg-surface"
           >
             <BadgeCheck size={14} /> Direct Hire
+          </button>
+          <button
+            type="button"
+            onClick={() => setResetOpen(true)}
+            title="Reset one or more pipeline steps back to not-done"
+            className="inline-flex items-center gap-1.5 rounded-md border border-line bg-surface px-3 py-2 text-xs font-semibold text-gray-700 transition hover:border-red-300 hover:text-red-600"
+          >
+            <RotateCcw size={14} /> Reset
           </button>
           <button
             type="button"
