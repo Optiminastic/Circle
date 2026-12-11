@@ -179,6 +179,7 @@ export const blankCultureFitQuestion = (id: string): CultureFitQuestion => ({
 export const blankCultureFitSection = (id: string, name = ''): CultureFitSection => ({
   id,
   name,
+  description: '',
   questions: [],
 });
 

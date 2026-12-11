@@ -109,7 +109,12 @@ export default function CultureFitPage() {
 
           {invite.sections.map(section => (
             <section key={section.id} className="space-y-4 border-t border-line-soft pt-6">
-              <h2 className="text-[13px] font-bold text-gray-900">{section.name || 'Questions'}</h2>
+              <div>
+                <h2 className="text-[13px] font-bold text-gray-900">{section.name || 'Questions'}</h2>
+                {section.description && (
+                  <p className="mt-0.5 text-[12px] text-gray-500">{section.description}</p>
+                )}
+              </div>
               {section.questions.map(q => (
                 <div key={q.id}>
                   <Label className="mb-1.5 block text-[12.5px] font-semibold text-gray-700">{q.text}</Label>

@@ -1687,7 +1687,7 @@ export default function CandidateDetailPage() {
       kind: 'culture-fit',
       candidateId: candidate.id,
       candidateName: candidate.fullName,
-      email: r.to,
+      email: r.candidateEmail || candidate.email,
       position,
       department: candidate.department,
       jobId: candidate.jobId,
@@ -1695,6 +1695,8 @@ export default function CandidateDetailPage() {
       status: 'Pending',
       expiresAt: new Date(Date.now() + 48 * 60 * 60_000).toISOString(),
       cultureFitSections: sections,
+      cultureFitMode: r.mode,
+      cultureFitCallAt: r.mode === 'Online' ? r.callAt : undefined,
       createdAt: nowISO(),
     };
     setSendCultureFit(null);
@@ -1706,28 +1708,61 @@ export default function CandidateDetailPage() {
     }
     qc.invalidateQueries({ queryKey: qk.testInvites.all });
 
-    try {
-      const res = await sendCustomEmail({ to: r.to, subject: r.subject, body: r.body, links: [] });
+    const logSentEmail = (recipientEmail: string, templateTitle: string, subject: string, sent: boolean) =>
       repositories.sentEmails
         .create({
           id: randomId('EML'),
           recipientName: candidate.fullName,
-          recipientEmail: r.to,
-          templateTitle: 'Culture-fit questionnaire invite',
-          subject: r.subject,
+          recipientEmail,
+          templateTitle,
+          subject,
           dateSent: nowISO(),
-          status: res.sent ? 'Sent' : 'Failed',
+          status: sent ? 'Sent' : 'Failed',
           relatedEntity: candidate.fullName,
         })
         .then(() => qc.invalidateQueries({ queryKey: qk.sentEmails.all }))
         .catch(() => {});
-      toast.success(
-        res.sent
-          ? 'Culture-fit questionnaire link sent to the candidate.'
-          : 'Questionnaire created — email could not be sent.',
-      );
+
+    let internalSent = false;
+    try {
+      const res = await sendCustomEmail({ to: r.to, subject: r.subject, body: r.body, links: [] });
+      internalSent = res.sent;
+      logSentEmail(r.to, 'Culture-fit questionnaire — internal notice', r.subject, res.sent);
     } catch {
-      toast.error('Questionnaire created, but sending the email failed.');
+      /* reported via the toast below */
+    }
+
+    if (r.mode !== 'Online') {
+      toast[internalSent ? 'success' : 'error'](
+        internalSent
+          ? `Culture-fit questionnaire link sent to ${r.to}.`
+          : `Questionnaire created, but the email to ${r.to} could not be sent.`,
+      );
+      return;
+    }
+
+    let candidateSent = false;
+    try {
+      const res = await sendCustomEmail({
+        to: r.candidateEmail!,
+        subject: r.candidateSubject!,
+        body: r.candidateBody!,
+        links: [],
+      });
+      candidateSent = res.sent;
+      logSentEmail(r.candidateEmail!, 'Culture-fit questionnaire invite', r.candidateSubject!, res.sent);
+    } catch {
+      /* reported via the toast below */
+    }
+
+    if (internalSent && candidateSent) {
+      toast.success('Culture-fit questionnaire sent to both the candidate and the recipient.');
+    } else if (candidateSent) {
+      toast.error(`Sent to the candidate, but the email to ${r.to} failed.`);
+    } else if (internalSent) {
+      toast.error('Sent to the recipient, but the candidate email failed.');
+    } else {
+      toast.error('Questionnaire created, but both emails failed to send.');
     }
   };
 

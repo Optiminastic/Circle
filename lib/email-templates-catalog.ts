@@ -12,6 +12,7 @@
  *  - interview_schedule_candidate    → components/InterviewScheduleModal.tsx
  *  - interview_schedule_interviewer  → store/interview-schedule-store.tsx
  *  - iq_invite / assessment_invite   → components/SendTestModal.tsx
+ *  - culture_fit_invite / _internal  → components/SendCultureFitModal.tsx
  *  - physical_interview_interviewer  → app/(dashboard)/candidates/[id]/page.tsx (openIvPack)
  *  - physical_interview_candidate    → app/(dashboard)/candidates/[id]/page.tsx (online invite)
  *  - rejection_* / hired_*           → app/(dashboard)/candidates/[id]/page.tsx
@@ -247,10 +248,11 @@ export const EMAIL_TEMPLATES: EmailTemplateDef[] = [
   },
   {
     id: 'culture_fit_invite',
-    label: 'Culture-fit questionnaire invite',
-    description: 'Sends the candidate their secure culture-fit questionnaire link, sent after the physical interview.',
+    label: 'Culture-fit questionnaire invite — candidate',
+    description:
+      'Sends the candidate their secure culture-fit questionnaire link — only sent when the follow-up is Online.',
     group: 'hiring',
-    placeholders: ['candidate_name', 'role', 'test_url', 'hr_signoff'],
+    placeholders: ['candidate_name', 'role', 'test_url', 'call_time_note', 'hr_signoff'],
     defaultSubject: 'A few culture-fit questions — Optiminastic',
     defaultBody: [
       'Dear {{candidate_name}},',
@@ -260,6 +262,28 @@ export const EMAIL_TEMPLATES: EmailTemplateDef[] = [
       '[[Answer the questions|{{test_url}}]]',
       '',
       'This link is valid for 48 hours only, so please complete it at your earliest convenience.',
+      '',
+      '{{call_time_note}}',
+      'Best Regards,',
+      '{{hr_signoff}}',
+    ].join('\n'),
+  },
+  {
+    id: 'culture_fit_invite_internal',
+    label: 'Culture-fit questionnaire — internal notice',
+    description:
+      'Sent to the HR/interviewer "To" address with the candidate’s culture-fit link — sent for both Online and Offline follow-ups.',
+    group: 'hiring',
+    placeholders: ['candidate_name', 'role', 'test_url', 'mode', 'hr_signoff'],
+    defaultSubject: 'Culture-fit questionnaire — {{candidate_name}} ({{role}})',
+    defaultBody: [
+      'Hi,',
+      '',
+      'The culture-fit questionnaire for {{candidate_name}} ({{role}}) is ready — follow-up mode: {{mode}}.',
+      '',
+      '[[Culture-fit questionnaire link|{{test_url}}]]',
+      '',
+      'This link is valid for 48 hours from when it is sent.',
       '',
       'Best Regards,',
       '{{hr_signoff}}',

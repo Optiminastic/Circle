@@ -263,6 +263,13 @@ export interface TestInvite {
   /** Snapshot of the bank's sections/questions at send time, so a later bank
    *  edit never changes what a live link shows or what HR reviews after. */
   cultureFitSections?: CultureFitSection[];
+  /** Whether the post-interview follow-up is conducted online (candidate is
+   *  also emailed the link, with an optional call slot) or offline (only the
+   *  internal "To" recipient gets the email — the candidate is not emailed). */
+  cultureFitMode?: 'Online' | 'Offline';
+  /** Optional call slot shown to the candidate's email — only set when
+   *  cultureFitMode is 'Online' and HR filled it in; omitted otherwise. */
+  cultureFitCallAt?: string;
   createdAt: string;
 }
 
@@ -290,6 +297,9 @@ export interface CultureFitQuestion {
 export interface CultureFitSection {
   id: string;
   name: string;
+  /** Optional blurb shown under the section name — to HR while editing, and
+   *  to the candidate on the public questionnaire. */
+  description?: string;
   questions: CultureFitQuestion[];
 }
 

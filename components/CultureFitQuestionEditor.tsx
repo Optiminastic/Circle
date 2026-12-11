@@ -53,6 +53,9 @@ export function CultureFitQuestionEditor() {
   const renameSection = (id: string, name: string) =>
     setSections(prev => prev.map(s => (s.id === id ? { ...s, name } : s)));
 
+  const setSectionDescription = (id: string, description: string) =>
+    setSections(prev => prev.map(s => (s.id === id ? { ...s, description } : s)));
+
   const removeSection = (id: string) => {
     setSections(prev => prev.filter(s => s.id !== id));
     toast.info('Section removed.');
@@ -187,6 +190,13 @@ export function CultureFitQuestionEditor() {
 
                 {isOpen && (
                   <div className="space-y-2.5 border-t border-line-hover px-4 py-3">
+                    <textarea
+                      value={section.description ?? ''}
+                      onChange={e => setSectionDescription(section.id, e.target.value)}
+                      placeholder="Section description (optional) — shown to the candidate above these questions"
+                      rows={1}
+                      className={inputCls}
+                    />
                     {section.questions.length === 0 ? (
                       <p className="py-2 text-center text-[11px] text-gray-500">
                         No questions yet — add the first one below.
