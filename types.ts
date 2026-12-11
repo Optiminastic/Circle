@@ -203,7 +203,7 @@ export interface TestInvite {
    * file-based assignment: HR sends a brief/file, the candidate uploads
    * their completed work, HR grades it manually — no MCQ questions involved.
    */
-  kind: 'iq' | 'assessment' | 'assignment' | 'take-home';
+  kind: 'iq' | 'assessment' | 'assignment' | 'take-home' | 'culture-fit';
   candidateId: string;
   candidateName: string;
   email: string;
@@ -251,11 +251,18 @@ export interface TestInvite {
    *  the score is not counted and the candidate is not accepted. */
   disqualified?: boolean;
   violations?: number;
-  /** Question id -> selected option index, recorded at submit for HR analysis. */
-  answers?: Record<string, number>;
+  /** Question id -> selected option index (MCQ), or -> chosen/typed answer text
+   *  (culture-fit), recorded at submit for HR analysis. */
+  answers?: Record<string, number | string>;
   /** Assessment questions (from the Question Library) the candidate answers on
    *  the public assessment link. */
   assessmentQuestions?: AssessmentQuestion[];
+  /* ----- culture-fit fields (kind === 'culture-fit') ----- */
+  /** ISO instant the public link stops working — enforced server-side. */
+  expiresAt?: string;
+  /** Snapshot of the bank's sections/questions at send time, so a later bank
+   *  edit never changes what a live link shows or what HR reviews after. */
+  cultureFitSections?: CultureFitSection[];
   createdAt: string;
 }
 
@@ -265,6 +272,25 @@ export interface AssessmentQuestion {
   options: string[];
   /** Index of the correct option (used to auto-score the submission). */
   answer: number;
+}
+
+/** One culture-fit question — either multiple-choice or free text. Unlike
+ *  AssessmentQuestion there is no answer key: HR reads the response, nothing
+ *  is auto-scored. */
+export interface CultureFitQuestion {
+  id: string;
+  type: 'choice' | 'text';
+  text: string;
+  /** Only for type 'choice'. */
+  options?: string[];
+}
+
+/** A topic HR creates freely inside the culture-fit bank (e.g. "Accountability",
+ *  "Candour", "Resilience"), holding any number of questions. */
+export interface CultureFitSection {
+  id: string;
+  name: string;
+  questions: CultureFitQuestion[];
 }
 
 /** A dashboard login account. Stored server-side; `id` is the email. */

@@ -22,6 +22,7 @@ export const RESETTABLE_STEPS: { label: string; hint: string }[] = [
   { label: 'IQ Test', hint: 'IQ test invites and results.' },
   { label: 'Assessment', hint: 'Assessment / assignment invites and results.' },
   { label: 'Physical Interview', hint: 'Interviewer feedback and grading.' },
+  { label: 'Culture-fit', hint: 'The culture-fit questionnaire invite and answers.' },
   { label: 'Decision', hint: 'The final hiring decision.' },
 ];
 

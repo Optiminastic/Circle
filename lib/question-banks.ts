@@ -6,6 +6,7 @@
  * so banks persist per-browser in localStorage.
  */
 import type { TestQuestion } from '@/data/test-banks';
+import type { CultureFitQuestion, CultureFitSection } from '@/types';
 
 export type BankCategory = 'assessment' | 'interview';
 
@@ -155,6 +156,31 @@ export interface AssignmentFileBank {
   driveUploadUrl?: string;
   uploadedAt: string;
 }
+
+// ---------------------------------------------------------------------------
+// Culture-fit bank — a single shared record (like the IQ bank). HR creates
+// sections (topics) freely — e.g. Accountability, Candour, Resilience — and
+// adds any number of choice or free-text questions inside each one.
+// ---------------------------------------------------------------------------
+
+export const CULTURE_FIT_BANK_ID = 'default';
+
+export interface CultureFitBank {
+  id: string; // always CULTURE_FIT_BANK_ID
+  sections: CultureFitSection[];
+}
+
+export const blankCultureFitQuestion = (id: string): CultureFitQuestion => ({
+  id,
+  type: 'text',
+  text: '',
+});
+
+export const blankCultureFitSection = (id: string, name = ''): CultureFitSection => ({
+  id,
+  name,
+  questions: [],
+});
 
 /** Backfill older saved items (pre-options) so they always have 2–4 options. */
 export const normalizeScreeningItem = (it: ScreeningItem): ScreeningItem => {

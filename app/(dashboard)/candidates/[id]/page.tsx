@@ -38,9 +38,11 @@ import {
   ExternalLink,
   BadgeCheck,
   RotateCcw,
+  HeartHandshake,
 } from 'lucide-react';
 import {
   CandidateStatus,
+  CultureFitSection,
   HRCallRecord,
   Interview,
   InterviewQuestionResponse,
@@ -81,6 +83,7 @@ import {
 } from '@/data/test-banks';
 import { randomId, randomToken, nowISO, formatCtc } from '@/lib/utils';
 import { SendTestModal, SendTestResult } from '@/components/SendTestModal';
+import { SendCultureFitModal, SendCultureFitResult } from '@/components/SendCultureFitModal';
 import { useToast } from '@/components/Toaster';
 import { downloadDocument, openDocument, useDocuments } from '@/features/documents/hooks';
 import { documentPreviewUrl } from '@/lib/api/documents';
@@ -141,6 +144,7 @@ const STAGE_NOTES: Record<string, string> = {
   'IQ Test': 'Logical-reasoning aptitude test',
   Assessment: 'Role-specific skills assessment',
   'Physical Interview': 'In-person interview round',
+  'Culture-fit': 'Culture-fit questionnaire sent after the interview',
   Decision: 'Final hiring decision',
 };
 
@@ -154,6 +158,7 @@ const STAGE_ICON_COLOR: Record<string, string> = {
   'IQ Test': 'bg-purple-50 text-purple-600',
   Assessment: 'bg-green-50 text-green-600',
   'Physical Interview': 'bg-pink-50 text-pink-600',
+  'Culture-fit': 'bg-rose-50 text-rose-600',
   Decision: 'bg-red-50 text-red-600',
 };
 
@@ -164,6 +169,7 @@ const STAGE_EMAIL_TITLES: Record<string, string[]> = {
   'IQ Test': ['IQ test invite'],
   Assessment: ['Assessment invite'],
   'Physical Interview': ['Interview pack', 'Interview — online link'],
+  'Culture-fit': ['Culture-fit questionnaire invite'],
   Decision: ['Offer / Congratulations', 'Shortlisted for offer'],
 };
 
@@ -315,6 +321,8 @@ export default function CandidateDetailPage() {
   const [sendTest, setSendTest] = useState<{ kind: 'iq' | 'assignment'; id: string; url: string } | null>(
     null,
   );
+  // "Send Culture-fit" modal — same up-front id/link pattern as sendTest above.
+  const [sendCultureFit, setSendCultureFit] = useState<{ id: string; url: string } | null>(null);
   // One common "Reset steps" modal (header) — HR picks any mix of pipeline
   // steps and every selected one is wiped back to its default empty state.
   const [resetOpen, setResetOpen] = useState(false);
@@ -682,6 +690,14 @@ export default function CandidateDetailPage() {
   // in the feedback modal) before the final Decision opens.
   const physicalAccepted = candidate.stageDecisions?.['Physical Interview'] === 'Accepted';
 
+  // Culture-fit — sent after the physical interview is accepted, a plain
+  // untimed public link, no auto-scoring. HR reads the answers and accepts/
+  // rejects/holds like any other stage, which is what now gates Decision.
+  const cultureFitInvite = myInvites.filter(i => i.kind === 'culture-fit').sort(byCreatedDesc)[0];
+  const cultureFitReached = Boolean(cultureFitInvite) || physicalAccepted;
+  const cultureFitDone = cultureFitInvite?.status === 'Submitted';
+  const cultureFitAccepted = candidate.stageDecisions?.['Culture-fit'] === 'Accepted';
+
   const stages = [
     {
       label: 'Applied',
@@ -756,9 +772,17 @@ export default function CandidateDetailPage() {
       when: myInterviews[0]?.dateTime,
     },
     {
+      label: 'Culture-fit',
+      Icon: HeartHandshake,
+      reached: cultureFitReached,
+      done: cultureFitDone,
+      desc: cultureFitDone ? 'Submitted' : cultureFitInvite ? 'Awaiting response' : cultureFitReached ? 'Ready to send' : 'Pending',
+      when: cultureFitInvite?.completedAt,
+    },
+    {
       label: 'Decision',
       Icon: Flag,
-      reached: decided || offerShortlisted || physicalAccepted,
+      reached: decided || offerShortlisted || cultureFitAccepted,
       done: decided,
       desc: selected
         ? 'Selected for role'
@@ -1288,6 +1312,31 @@ export default function CandidateDetailPage() {
       );
     }
 
+    if (label === 'Culture-fit') {
+      if (!cultureFitInvite) return empty('Not sent yet — available once the physical interview is accepted.');
+      if (!cultureFitDone)
+        return empty(`Questionnaire sent to ${cultureFitInvite.email} — awaiting the candidate's answers.`);
+      const answers = cultureFitInvite.answers ?? {};
+      const sections = cultureFitInvite.cultureFitSections ?? [];
+      return (
+        <div className="space-y-3">
+          {sections.map(section => (
+            <div key={section.id} className="rounded-md border border-line-soft bg-surface p-2.5">
+              <p className="mb-1.5 text-[12px] font-bold text-gray-800">{section.name || 'Questions'}</p>
+              <div className="space-y-1.5">
+                {section.questions.map(q => (
+                  <div key={q.id}>
+                    <p className="text-[11px] font-medium text-gray-700">{q.text}</p>
+                    <p className="text-[11px] text-gray-600">{answers[q.id] ?? '—'}</p>
+                  </div>
+                ))}
+              </div>
+            </div>
+          ))}
+        </div>
+      );
+    }
+
     // Decision
     return empty(
       selected
@@ -1608,6 +1657,80 @@ export default function CandidateDetailPage() {
       toast.error(`${label} created, but sending the email failed.`);
     }
   };
+
+  // ---- Send Culture-fit questionnaire (manual, editable email) ----
+  const openSendCultureFit = () => {
+    const id = randomToken('TIV');
+    const url = `${window.location.origin}/culture-fit/${id}`;
+    setSendCultureFit({ id, url });
+  };
+
+  const confirmSendCultureFit = async (r: SendCultureFitResult) => {
+    if (!sendCultureFit) return;
+    const { id } = sendCultureFit;
+
+    let sections: CultureFitSection[] = [];
+    try {
+      const all = await repositories.cultureFitBank.list();
+      sections = (all.find(b => b.id === 'default') ?? all[0])?.sections ?? [];
+    } catch {
+      sections = [];
+    }
+    if (sections.length === 0) {
+      toast.error('No culture-fit questions found — add some in Question Library → Culture-fit Questions.');
+      return;
+    }
+
+    const position = candidate.appliedRole || candidate.department || 'the role';
+    const invite: TestInvite = {
+      id,
+      kind: 'culture-fit',
+      candidateId: candidate.id,
+      candidateName: candidate.fullName,
+      email: r.to,
+      position,
+      department: candidate.department,
+      jobId: candidate.jobId,
+      durationMin: 0,
+      status: 'Pending',
+      expiresAt: new Date(Date.now() + 48 * 60 * 60_000).toISOString(),
+      cultureFitSections: sections,
+      createdAt: nowISO(),
+    };
+    setSendCultureFit(null);
+    try {
+      await repositories.testInvites.create(invite);
+    } catch {
+      toast.error('Could not create the questionnaire — please try again.');
+      return;
+    }
+    qc.invalidateQueries({ queryKey: qk.testInvites.all });
+
+    try {
+      const res = await sendCustomEmail({ to: r.to, subject: r.subject, body: r.body, links: [] });
+      repositories.sentEmails
+        .create({
+          id: randomId('EML'),
+          recipientName: candidate.fullName,
+          recipientEmail: r.to,
+          templateTitle: 'Culture-fit questionnaire invite',
+          subject: r.subject,
+          dateSent: nowISO(),
+          status: res.sent ? 'Sent' : 'Failed',
+          relatedEntity: candidate.fullName,
+        })
+        .then(() => qc.invalidateQueries({ queryKey: qk.sentEmails.all }))
+        .catch(() => {});
+      toast.success(
+        res.sent
+          ? 'Culture-fit questionnaire link sent to the candidate.'
+          : 'Questionnaire created — email could not be sent.',
+      );
+    } catch {
+      toast.error('Questionnaire created, but sending the email failed.');
+    }
+  };
+
   // Undo a rejection — puts the candidate back into the active pipeline at the
   // stage they were rejected from. Shares its rule with the candidates table.
   const undoRejection = () => {
@@ -1692,6 +1815,7 @@ export default function CandidateDetailPage() {
       interviewConducted ||
       Boolean(candidate.stageDecisions?.['Physical Interview']) ||
       myKitSends.some(k => k.status === 'Completed'),
+    'Culture-fit': Boolean(cultureFitInvite) || Boolean(candidate.stageDecisions?.['Culture-fit']),
     Decision: decided || offerShortlisted || Boolean(candidate.stageDecisions?.Decision),
   };
 
@@ -1799,6 +1923,12 @@ export default function CandidateDetailPage() {
                 } as unknown as Partial<Interview>),
               ),
             );
+        }
+
+        if (label === 'Culture-fit') {
+          myInvites
+            .filter(i => i.kind === 'culture-fit')
+            .forEach(i => sideEffects.push(repositories.testInvites.remove(i.id)));
         }
         // Decision needs nothing beyond the stageDecisions/status handling above.
       }
@@ -2381,10 +2511,21 @@ export default function CandidateDetailPage() {
       // the final outcome + email happens on the Decision step.
     }
 
+    if (label === 'Culture-fit' && physicalAccepted && !decided) {
+      if (!cultureFitInvite)
+        btns.push(iconBtn('sendcf', <Send size={15} />, 'Send culture-fit questionnaire', openSendCultureFit));
+      else if (!cultureFitDone)
+        btns.push(
+          iconBtn('resendcf', <Send size={15} />, 'Re-send culture-fit questionnaire', openSendCultureFit),
+        );
+      // Once submitted, HR reads the answers in the panel above, then accepts/
+      // holds/rejects via the header gate (below) — same as every other stage.
+    }
+
     // Final decision: a summary textarea + Accept / On Hold / Reject. Accept and
     // Reject open the outcome-email composer; the email carries the IQ/assessment
     // scores and this summary.
-    if (label === 'Decision' && physicalAccepted && !decided) {
+    if (label === 'Decision' && cultureFitAccepted && !decided) {
       return (
         <div className="mt-2.5 space-y-2.5">
           <div>
@@ -2458,6 +2599,9 @@ export default function CandidateDetailPage() {
     // IS done, this is superseded by the normal showResultDecision/testFailed
     // path below (so a pass still gets the full Accept/On Hold/Reject set).
     const showAssessmentReject = isCurrent && label === 'Assessment' && asgReached && !asgDone;
+    // Culture-fit gets the normal Accept / On Hold / Reject once the candidate
+    // has actually submitted their answers — nothing to decide on before that.
+    const showCultureFitDecision = isCurrent && label === 'Culture-fit' && cultureFitDone;
 
     if (showAssessmentReject)
       return (
@@ -2469,7 +2613,7 @@ export default function CandidateDetailPage() {
         </button>
       );
 
-    if (showGate || showResultDecision) {
+    if (showGate || showResultDecision || showCultureFitDecision) {
       // A failed/disqualified IQ test or Assessment offers only "Reject & email"
       // (rescheduling stays available via the stage's Re-assign action). A pass
       // still gets the normal Accept / On Hold / Reject.
@@ -3904,6 +4048,15 @@ export default function CandidateDetailPage() {
           inviteId={sendTest.id}
           onClose={() => setSendTest(null)}
           onConfirm={confirmSendTest}
+        />
+      )}
+
+      {sendCultureFit && (
+        <SendCultureFitModal
+          candidate={candidate}
+          testUrl={sendCultureFit.url}
+          onClose={() => setSendCultureFit(null)}
+          onConfirm={confirmSendCultureFit}
         />
       )}
     </div>

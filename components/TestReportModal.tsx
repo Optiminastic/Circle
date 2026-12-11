@@ -173,7 +173,7 @@ export function TestReportModal({ invite, onClose }: { invite: TestInvite; onClo
             </p>
             <div className="space-y-2">
               {questions.map((q, i) => {
-                const picked = answers[q.id];
+                const picked = answers[q.id] as number | undefined;
                 const hasAnswer = picked !== undefined;
                 const right = picked === q.answer;
                 return (

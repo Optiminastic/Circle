@@ -102,5 +102,6 @@ export const qk = {
     all: ['assignment-banks'] as const,
     detail: (id: string) => ['assignment-banks', id] as const,
   },
+  cultureFitBank: { all: ['culture-fit-bank'] as const },
   joiningConfirmations: { all: ['joining-confirmations'] as const },
 } as const;

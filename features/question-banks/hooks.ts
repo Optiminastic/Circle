@@ -8,7 +8,10 @@ import {
   IqBank,
   IQ_BANK_ID,
   AssignmentFileBank,
+  CultureFitBank,
+  CULTURE_FIT_BANK_ID,
 } from '@/lib/question-banks';
+import type { CultureFitSection } from '@/types';
 import type { TestQuestion } from '@/data/test-banks';
 import { repositories } from '@/lib/api/repositories';
 import { qk } from '@/lib/query/keys';
@@ -173,4 +176,26 @@ export function useAssignmentBankMutations() {
     ),
   });
   return { create, update, remove };
+}
+
+/* ------------------------------ Culture-fit ------------------------------ */
+/** The single shared culture-fit bank record (or null if none saved yet). */
+export function useCultureFitBank() {
+  return useQuery({
+    queryKey: qk.cultureFitBank.all,
+    queryFn: async (): Promise<CultureFitBank | null> => {
+      const all = await repositories.cultureFitBank.list();
+      return all.find(b => b.id === CULTURE_FIT_BANK_ID) ?? all[0] ?? null;
+    },
+  });
+}
+
+/** Save the culture-fit bank (upsert the single record). */
+export function useSaveCultureFitBank() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (sections: CultureFitSection[]) =>
+      repositories.cultureFitBank.create({ id: CULTURE_FIT_BANK_ID, sections }),
+    onSettled: () => qc.invalidateQueries({ queryKey: qk.cultureFitBank.all }),
+  });
 }

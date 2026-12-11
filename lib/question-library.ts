@@ -8,6 +8,7 @@ import {
   ClipboardList,
   CalendarDays,
   FileUp,
+  HeartHandshake,
   type LucideIcon,
 } from 'lucide-react';
 
@@ -56,6 +57,13 @@ export const QUESTION_CATEGORIES: QuestionCategory[] = [
     subtitle: 'Take-home file',
     description: 'Reusable assignment files per role, for sending take-home assignments.',
     Icon: FileUp,
+  },
+  {
+    slug: 'culture-fit-questions',
+    title: 'Culture-fit Questions',
+    subtitle: 'Culture-fit',
+    description: 'Topic-wise sections (Accountability, Candour, Resilience, ...) of choice or text questions sent after the physical interview.',
+    Icon: HeartHandshake,
   },
 ];
 

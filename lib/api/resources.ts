@@ -32,6 +32,7 @@ export const RESOURCES = {
   screeningBanks: { slug: 'screening-banks', idField: 'id' },
   iqBank: { slug: 'iq-bank', idField: 'id' },
   assignmentBanks: { slug: 'assignment-banks', idField: 'id' },
+  cultureFitBank: { slug: 'culture-fit-banks', idField: 'id' },
   joiningConfirmations: { slug: 'joining-confirmations', idField: 'id' },
 } as const;
 

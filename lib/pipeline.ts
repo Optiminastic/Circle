@@ -151,6 +151,7 @@ export type StageStatus =
   | 'IQ Test'
   | 'Assessment'
   | 'Physical Interview'
+  | 'Culture-fit'
   | 'Hired'
   | 'On Hold'
   | 'Rejected';
@@ -163,6 +164,7 @@ export const STAGE_STATUS_OPTIONS: StageStatus[] = [
   'IQ Test',
   'Assessment',
   'Physical Interview',
+  'Culture-fit',
   'Hired',
   'On Hold',
   'Rejected',
@@ -183,8 +185,10 @@ export function candidateStageStatus(candidate: Candidate, ctx: PipelineContext)
   const interviewConducted = f.interviewDone || myInterviews.some(iv => Boolean(iv.grading));
   const asgReached =
     f.asgReached || myInvites.some(i => i.kind === 'assignment' || i.kind === 'take-home');
+  const cultureFitReached = myInvites.some(i => i.kind === 'culture-fit');
 
   // Highest reached stage wins (checked top-down).
+  if (cultureFitReached || accepted('Physical Interview')) return 'Culture-fit';
   if (interviewConducted || accepted('Assessment')) return 'Physical Interview';
   if (asgReached || accepted('IQ Test')) return 'Assessment';
   if (f.iqReached || accepted('Interview Schedule')) return 'IQ Test';
@@ -200,6 +204,7 @@ const STAGE_STATUS_COLORS: Record<StageStatus, DotColor> = {
   'IQ Test': 'accent',
   Assessment: 'amber',
   'Physical Interview': 'pink',
+  'Culture-fit': 'purple',
   Hired: 'green',
   'On Hold': 'amber',
   Rejected: 'red',
