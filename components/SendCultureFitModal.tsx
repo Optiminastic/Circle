@@ -143,12 +143,11 @@ export function SendCultureFitModal({ candidate, testUrl, onClose, onConfirm }: 
       renderTemplate(tpl, {
         candidate_name: candidate.fullName,
         role: position,
-        test_url: testUrl,
         call_time_note: callTimeNote,
         hr_signoff: hr.signoff,
       }),
     );
-  }, [candidateTemplateDef, overrides, candidate.fullName, position, testUrl, callTimeNote, hr.signoff]);
+  }, [candidateTemplateDef, overrides, candidate.fullName, position, callTimeNote, hr.signoff]);
 
   const [candidateSubject, setCandidateSubject] = useState(candidateComposedSubject);
   const [candidateBody, setCandidateBody] = useState(candidateComposedBody);
