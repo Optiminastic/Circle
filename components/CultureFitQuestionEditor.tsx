@@ -22,19 +22,23 @@ const EXAMPLE_SECTIONS = ['Accountability', 'Candour', 'Resilience'];
  */
 export function CultureFitQuestionEditor() {
   const toast = useToast();
-  const { data: bank, isSuccess } = useCultureFitBank();
+  const { data: bank, isSuccess, isError: loadFailed } = useCultureFitBank();
   const save = useSaveCultureFitBank();
   const [sections, setSections] = useState<CultureFitSection[]>([]);
   const [loaded, setLoaded] = useState(false);
   const [open, setOpen] = useState<Record<string, boolean>>({});
 
+  // Flip "loaded" (and so unlock Save) once the initial fetch settles,
+  // whether it succeeded or failed — a permanently-unreachable backend must
+  // not permanently disable Save with no explanation (HR can still try to
+  // save and get a clear "Save failed" instead of a dead button).
   useEffect(() => {
-    if (!isSuccess || loaded) return;
+    if (loaded || (!isSuccess && !loadFailed)) return;
     const seeded = bank?.sections ?? [];
     setSections(seeded);
     setOpen(Object.fromEntries(seeded.map(s => [s.id, true])));
     setLoaded(true);
-  }, [isSuccess, bank, loaded]);
+  }, [isSuccess, loadFailed, bank, loaded]);
 
   // Debounced autosave to the backend — still runs on every edit, but a
   // failure (e.g. the backend being unreachable) is no longer silent, and
@@ -168,6 +172,14 @@ export function CultureFitQuestionEditor() {
         choice or free-text questions inside each one. Sent to the candidate after the physical interview;
         HR reads the answers, nothing is auto-scored.
       </p>
+
+      {loadFailed && (
+        <div className="mx-auto flex w-full max-w-3xl items-center gap-2 rounded-md border border-red-100 bg-red-50 px-3 py-2 text-[11px] font-medium text-red-600">
+          <AlertTriangle size={14} className="shrink-0" />
+          Couldn&apos;t load the saved culture-fit bank from the server. Any existing sections may not be
+          shown, and Save is likely to fail until this is fixed — check your connection or try again later.
+        </div>
+      )}
 
       {sections.length === 0 ? (
         <div className="mx-auto w-full max-w-3xl rounded-md border border-dashed border-line bg-surface-sunken/60 py-10 text-center">
