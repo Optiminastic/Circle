@@ -269,7 +269,8 @@ export function OfferLetterCard({ candidateId, candidateName, offerLetter }: Off
                   />
                   Add PF
                   <span className="font-normal text-gray-400">
-                    (off by default — leaves PF out of the breakdown entirely)
+                    (12% of Basic, at most ₹3,000 a month, as in Avora - untick for
+                    anyone without PF)
                   </span>
                 </label>
                 <p className="mb-1.5 text-[11px] font-bold uppercase tracking-wide text-gray-500">

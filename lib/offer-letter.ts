@@ -11,6 +11,7 @@ import { format, parse, isValid } from 'date-fns';
 import type { Candidate, OfferLetterData } from '@/types';
 import { DEFAULT_LETTER_COMPANY, letterBrand } from '@/lib/letter-company';
 import { SIGNATURE_MARKER } from '@/lib/letter-signature';
+import { monthlyPf, professionalTax } from '@/lib/salary-rules';
 
 export type { OfferLetterData };
 
@@ -118,10 +119,12 @@ export interface BreakupRow {
  * CTC breakup derived entirely from the Annual CTC, using Finance's
  * "Salary Breakdown" sheet formula (permanent employees):
  *   Basic   = CTC × 30% / 12          HRA = Basic / 2
- *   PF      = min(1800, Basic × 12%)  — only when `d.pfEnabled` (HR opt-in, off by default)
+ *   PF      = min(3000, Basic × 12%)  — 12% of Basic up to a Rs 25,000 Basic, as in
+ *             Avora (`lib/salary-rules.ts`); only when `d.pfEnabled` (on by default)
  *   Special = CTC/12 − Basic − HRA − PF   (balances the monthly CTC)
  *   Gross   = Basic + HRA + Special       CTC (A) = Gross + PF
- *   LESS: PF (= employer PF, when enabled) + Professional Tax (₹200/mo, ₹2,500/yr)
+ *   LESS: PF (= employer PF, when enabled) + Professional Tax (₹200/mo, ₹2,500/yr;
+ *         none for a woman - "Ms." - earning ₹25,000 or less a month)
  *   Net (monthly) = Gross − Total Deduction;  Net (annual) = CTC − Total Deduction
  */
 export function computeBreakup(d: OfferLetterData): BreakupRow[] {
@@ -132,7 +135,7 @@ export function computeBreakup(d: OfferLetterData): BreakupRow[] {
   const ctcM = Math.round(annual / 12);
   const basicM = Math.round((annual * 0.3) / 12);
   const hraM = Math.round(basicM / 2);
-  const pfM = pfEnabled ? Math.min(1800, Math.round(basicM * 0.12)) : 0;
+  const pfM = pfEnabled ? monthlyPf(basicM) : 0;
   // Annual figures reconcile to the stated Annual CTC EXACTLY. Annualising
   // rounded monthly values loses a few rupees (round(annual/12) drops the
   // fraction, then x12), so CTC (A) came out short. Special Allowance is the
@@ -145,11 +148,13 @@ export function computeBreakup(d: OfferLetterData): BreakupRow[] {
   const grossY = y(basicM) + y(hraM) + specialY;
   const ctcY = grossY + pfY; // == annual CTC
 
-  const ptM = 200;
-  const ptY = 2500; // Maharashtra professional tax is ₹2,500/yr, not ₹200 × 12
+  // Maharashtra professional tax is ₹2,500/yr (₹300 in February), not ₹200 × 12.
+  const pt = professionalTax(grossM, d.salutation.trim() === 'Ms.');
+  const ptM = pt.monthly;
+  const ptY = pt.annual;
   const totalDedM = pfM + ptM;
-  // Sum the annual LESS rows so Total Deduction equals PF + PT exactly. PT is
-  // Rs 2,500/yr by Maharashtra convention (not 200 x 12), so y(totalDedM) undercounts.
+  // Sum the annual LESS rows so Total Deduction equals PF + PT exactly: PT is
+  // not 12 x the monthly figure, so y(totalDedM) would undercount.
   const totalDedY = pfY + ptY;
   const netM = grossM - totalDedM;
   const netY = ctcY - totalDedY;
@@ -261,7 +266,7 @@ export function splitAtCtcTableMarker(text: string): { before: string; after: st
 
 /** Defaults for a fresh offer letter, auto-filled from the candidate where possible. */
 export function blankOfferLetter(
-  candidate: Pick<Candidate, 'fullName' | 'appliedRole' | 'location'> | undefined,
+  candidate: Pick<Candidate, 'fullName' | 'appliedRole' | 'location' | 'gender'> | undefined,
   candidateName: string,
   nowIso: string,
   company: OfferLetterData['company'] = DEFAULT_LETTER_COMPANY,
@@ -269,14 +274,17 @@ export function blankOfferLetter(
   return {
     company,
     candidateName: candidate?.fullName || candidateName || '',
-    salutation: 'Mr.',
+    // The letter addresses her as Ms., which is also what exempts a woman from
+    // professional tax below the line: start from what the application says.
+    salutation: candidate?.gender === 'Female' ? 'Ms.' : 'Mr.',
     role: candidate?.appliedRole || '',
     location: 'Mumbai',
     ctcAnnual: 0,
     joiningDate: '',
     probationPeriod: 'six months',
     medicalInsurance: 300000,
-    pfEnabled: false,
+    // On, as in Avora: PF applies to employees unless HR switches it off.
+    pfEnabled: true,
     basic: 0,
     hra: 0,
     specialAllowance: 0,

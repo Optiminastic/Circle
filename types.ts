@@ -961,9 +961,10 @@ export interface OfferLetterData {
   joiningDate: string;
   probationPeriod: string;
   medicalInsurance: number;
-  /** Whether the CTC breakdown includes a PF line at all. Off by default —
-   *  when off, PF is stripped from both the employer add-on and the LESS
-   *  deduction, and Special Allowance absorbs the difference. */
+  /** Whether the CTC breakdown includes a PF line at all. On for new letters
+   *  (as in Avora); when off, PF is stripped from both the employer add-on and
+   *  the LESS deduction, and Special Allowance absorbs the difference. Letters
+   *  saved before keep whatever they had. */
   pfEnabled?: boolean;
   basic: number;
   hra: number;
