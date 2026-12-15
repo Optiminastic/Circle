@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { ArrowLeft, Plus, Trash2, ChevronDown, HeartHandshake, X, Star } from 'lucide-react';
+import { ArrowLeft, Plus, Trash2, ChevronDown, HeartHandshake, X, Star, Save, Loader2, Check, AlertTriangle } from 'lucide-react';
 import { useToast } from '@/components/Toaster';
 import { Button } from '@/components/ui/button';
 import { blankCultureFitQuestion, blankCultureFitSection } from '@/lib/question-banks';
@@ -36,13 +36,25 @@ export function CultureFitQuestionEditor() {
     setLoaded(true);
   }, [isSuccess, bank, loaded]);
 
-  // Debounced autosave to the backend.
+  // Debounced autosave to the backend — still runs on every edit, but a
+  // failure (e.g. the backend being unreachable) is no longer silent, and
+  // "Save" below lets HR force it immediately instead of waiting/guessing.
   useEffect(() => {
     if (!loaded) return;
-    const t = setTimeout(() => save.mutate(sections), 600);
+    const t = setTimeout(() => {
+      save.mutate(sections, {
+        onError: () => toast.error('Could not save — your changes are not stored yet. Check your connection and try Save again.'),
+      });
+    }, 600);
     return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sections, loaded]);
+
+  const saveNow = () => {
+    save.mutate(sections, {
+      onError: () => toast.error('Could not save — your changes are not stored yet. Check your connection and try again.'),
+    });
+  };
 
   const addSection = () => {
     const section = blankCultureFitSection(`CFS-${Date.now()}`);
@@ -129,6 +141,22 @@ export function CultureFitQuestionEditor() {
             {sections.length} section{sections.length === 1 ? '' : 's'} · {totalQuestions} question
             {totalQuestions === 1 ? '' : 's'}
           </span>
+          {save.isPending ? (
+            <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-gray-500">
+              <Loader2 size={13} className="animate-spin" /> Saving…
+            </span>
+          ) : save.isError ? (
+            <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-red-600">
+              <AlertTriangle size={13} /> Save failed
+            </span>
+          ) : save.isSuccess ? (
+            <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-600">
+              <Check size={13} /> Saved
+            </span>
+          ) : null}
+          <Button size="sm" variant="outline" onClick={saveNow} disabled={!loaded || save.isPending} title="Save now">
+            <Save /> Save
+          </Button>
           <Button size="sm" onClick={addSection} title="Add a new topic section">
             <Plus /> Add section
           </Button>
