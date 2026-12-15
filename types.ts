@@ -1041,6 +1041,11 @@ export interface OnboardingChecklist {
    *  "Reopen step" in OnboardingStepper.tsx. */
   skippedSteps?: string[];
 
+  /** When HR marked the company salary account as opened (null/undefined =
+   *  not yet). Shown beside the stepper, not as a step: it does not gate
+   *  joining. Exported to Avora, which uses it to pick the payroll account. */
+  salaryAccountCreatedAt?: string | null;
+
   // Post-verification email sequence (ISO timestamps; undefined = not yet done).
   /** Job-offer email (offer details) sent to the candidate. */
   jobOfferSentAt?: string;

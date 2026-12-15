@@ -4,6 +4,7 @@ import React from 'react';
 import { Briefcase, Clock4, Wallet, MapPin, MessageSquare, Phone, Star, Mail } from 'lucide-react';
 import { InterviewGrading, OnboardingChecklist } from '@/types';
 import { OnboardingStepper } from './OnboardingStepper';
+import { SalaryAccountCard } from './SalaryAccountCard';
 import { DocRequestPanel } from './DocRequestPanel';
 import { CandidateHandoffCard } from './CandidateHandoffCard';
 import { OfferLetterCard } from './OfferLetterCard';
@@ -227,6 +228,11 @@ export function OnboardingDetail({ checklist, onAddEmployeeTrigger }: Onboarding
         <CandidateHandoffCard
           candidateId={checklist.candidateId}
           candidateName={checklist.candidateName}
+        />
+        <SalaryAccountCard
+          candidateId={checklist.candidateId}
+          candidateName={checklist.candidateName}
+          createdAt={checklist.salaryAccountCreatedAt}
         />
       </div>
     </div>

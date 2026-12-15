@@ -393,9 +393,21 @@ export function useOnboardingEmails() {
     onSuccess: invalidate,
   });
 
+  // HR records whether the company salary account has been opened. A
+  // timestamp rather than a boolean, like the other markers here; null clears
+  // it. Avora reads it to suggest which account payroll should pay into.
+  const setSalaryAccountCreated = useMutation({
+    mutationFn: ({ candidateId, created }: { candidateId: string; created: boolean }) =>
+      repositories.onboarding.patch(candidateId, {
+        salaryAccountCreatedAt: created ? new Date().toISOString() : null,
+      } as unknown as Partial<OnboardingChecklist>),
+    onSuccess: invalidate,
+  });
+
   return {
     send,
     sendComposed,
+    setSalaryAccountCreated,
     markOfferSigned,
     markAppointmentSigned,
     markInternshipSigned,

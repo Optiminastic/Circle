@@ -6,13 +6,21 @@ import { CtcBreakdown } from '@/types';
  * Allowance so the CTC reconciles to the employee's `annualCtc`.
  */
 
-/** Parse a free-text CTC ("12 LPA", "1,80,000", "180000") into annual ₹. */
+/**
+ * A bare figure below this is a lakh count ("6", "4.6"), not rupees: nobody is
+ * paid under ₹1,000 a year, and nobody writes 1,000+ lakh as a bare number.
+ * The same line `parseCtcLpa` (lib/utils.ts) draws; the backend's
+ * `parse_annual_ctc` mirrors it.
+ */
+const BARE_LAKH_BELOW = 1_000;
+
+/** Parse a free-text CTC ("12 LPA", "6", "1,80,000", "180000") into annual ₹. */
 export function parseAnnualCtc(value?: string): number | null {
   if (!value) return null;
   const num = parseFloat(value.replace(/[^0-9.]/g, ''));
   if (!Number.isFinite(num) || num <= 0) return null;
-  // "12 LPA" / "12 lakh" / "12L" → lakhs per annum; otherwise raw annual rupees.
-  if (/lpa|lakh|\bl\b/i.test(value)) return Math.round(num * 100_000);
+  // "12 LPA" / "12 lakh" / "12L" and a bare "6" → lakhs per annum; otherwise raw annual rupees.
+  if (/lpa|lakh|\bl\b/i.test(value) || num < BARE_LAKH_BELOW) return Math.round(num * 100_000);
   return Math.round(num);
 }
 
