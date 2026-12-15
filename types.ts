@@ -281,12 +281,12 @@ export interface AssessmentQuestion {
   answer: number;
 }
 
-/** One culture-fit question — either multiple-choice or free text. Unlike
- *  AssessmentQuestion there is no answer key: HR reads the response, nothing
- *  is auto-scored. */
+/** One culture-fit question — multiple-choice, free text, or a 1–5 rating.
+ *  Unlike AssessmentQuestion there is no answer key: HR reads the response,
+ *  nothing is auto-scored. */
 export interface CultureFitQuestion {
   id: string;
-  type: 'choice' | 'text';
+  type: 'choice' | 'text' | 'rating';
   text: string;
   /** Only for type 'choice'. */
   options?: string[];

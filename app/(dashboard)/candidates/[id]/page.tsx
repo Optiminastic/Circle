@@ -1327,7 +1327,23 @@ export default function CandidateDetailPage() {
                 {section.questions.map(q => (
                   <div key={q.id}>
                     <p className="text-[11px] font-medium text-gray-700">{q.text}</p>
-                    <p className="text-[11px] text-gray-600">{answers[q.id] ?? '—'}</p>
+                    {q.type === 'rating' && answers[q.id] ? (
+                      <div className="mt-0.5 flex items-center gap-0.5">
+                        {[1, 2, 3, 4, 5].map(n => (
+                          <Star
+                            key={n}
+                            size={12}
+                            className={
+                              Number(answers[q.id]) >= n
+                                ? 'fill-amber-400 text-amber-400'
+                                : 'fill-transparent text-gray-300'
+                            }
+                          />
+                        ))}
+                      </div>
+                    ) : (
+                      <p className="text-[11px] text-gray-600">{answers[q.id] ?? '—'}</p>
+                    )}
                   </div>
                 ))}
               </div>

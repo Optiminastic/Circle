@@ -172,7 +172,7 @@ export interface CultureFitBank {
 
 export const blankCultureFitQuestion = (id: string): CultureFitQuestion => ({
   id,
-  type: 'text',
+  type: 'rating',
   text: '',
 });
 

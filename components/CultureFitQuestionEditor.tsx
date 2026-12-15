@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { ArrowLeft, Plus, Trash2, ChevronDown, HeartHandshake, X } from 'lucide-react';
+import { ArrowLeft, Plus, Trash2, ChevronDown, HeartHandshake, X, Star } from 'lucide-react';
 import { useToast } from '@/components/Toaster';
 import { Button } from '@/components/ui/button';
 import { blankCultureFitQuestion, blankCultureFitSection } from '@/lib/question-banks';
@@ -75,7 +75,7 @@ export function CultureFitQuestionEditor() {
   const setQuestionText = (sectionId: string, id: string, text: string) =>
     patchQuestions(sectionId, qs => qs.map(q => (q.id === id ? { ...q, text } : q)));
 
-  const setQuestionType = (sectionId: string, id: string, type: 'choice' | 'text') =>
+  const setQuestionType = (sectionId: string, id: string, type: 'choice' | 'text' | 'rating') =>
     patchQuestions(sectionId, qs =>
       qs.map(q => (q.id === id ? { ...q, type, options: type === 'choice' ? (q.options?.length ? q.options : ['', '']) : undefined } : q)),
     );
@@ -221,11 +221,12 @@ export function CultureFitQuestionEditor() {
                             <select
                               value={q.type}
                               onChange={e =>
-                                setQuestionType(section.id, q.id, e.target.value as 'choice' | 'text')
+                                setQuestionType(section.id, q.id, e.target.value as 'choice' | 'text' | 'rating')
                               }
                               className="mt-0.5 shrink-0 rounded-md border border-line bg-surface px-2 py-1.5 text-[11px] font-semibold text-gray-700 outline-none"
                               title="Answer type"
                             >
+                              <option value="rating">Rating (1–5)</option>
                               <option value="text">Text</option>
                               <option value="choice">Choice</option>
                             </select>
@@ -238,6 +239,17 @@ export function CultureFitQuestionEditor() {
                               <Trash2 size={15} />
                             </button>
                           </div>
+
+                          {q.type === 'rating' && (
+                            <div className="flex items-center gap-1 pl-7 text-gray-300">
+                              {[1, 2, 3, 4, 5].map(n => (
+                                <Star key={n} size={14} className="fill-surface-hover text-line-stronger" />
+                              ))}
+                              <span className="ml-1.5 text-[11px] font-medium text-gray-500">
+                                Candidate rates this 1–5
+                              </span>
+                            </div>
+                          )}
 
                           {q.type === 'choice' && (
                             <div className="space-y-1.5 pl-7">

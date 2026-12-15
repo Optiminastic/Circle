@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState } from 'react';
 import { useParams } from 'next/navigation';
-import { CheckCircle2, AlertTriangle, Loader2, HeartHandshake } from 'lucide-react';
+import { CheckCircle2, AlertTriangle, Loader2, HeartHandshake, Star } from 'lucide-react';
 import { Logo } from '@/components/Logo';
 import { BRAND } from '@/lib/brand';
 import { ApiError } from '@/lib/http/client';
@@ -118,7 +118,32 @@ export default function CultureFitPage() {
               {section.questions.map(q => (
                 <div key={q.id}>
                   <Label className="mb-1.5 block text-[12.5px] font-semibold text-gray-700">{q.text}</Label>
-                  {q.type === 'choice' ? (
+                  {q.type === 'rating' ? (
+                    <div className="flex items-center gap-1.5">
+                      {[1, 2, 3, 4, 5].map(n => {
+                        const on = Number(answers[q.id] ?? 0) >= n;
+                        return (
+                          <button
+                            key={n}
+                            type="button"
+                            onClick={() => setAnswers(a => ({ ...a, [q.id]: String(n) }))}
+                            title={`${n} star${n > 1 ? 's' : ''}`}
+                            aria-label={`${n} stars`}
+                            className="p-0.5"
+                          >
+                            <Star
+                              size={24}
+                              className={
+                                on
+                                  ? 'fill-amber-400 text-amber-400'
+                                  : 'fill-transparent text-gray-300 transition hover:text-amber-300'
+                              }
+                            />
+                          </button>
+                        );
+                      })}
+                    </div>
+                  ) : q.type === 'choice' ? (
                     <RadioGroup
                       value={answers[q.id] ?? ''}
                       onValueChange={v => setAnswers(a => ({ ...a, [q.id]: v }))}
