@@ -1161,7 +1161,7 @@ export interface Employee {
   reportingManagerId?: string;
   joiningDate: string;
   workLocation: string;
-  status: 'Active' | 'On Leave' | 'Suspended' | 'Offboarded';
+  status: 'Active' | 'On Leave' | 'Suspended' | 'Offboarded' | 'Deactivated';
   /** Profile photo — a documents-API preview URL for the uploaded/cropped image. */
   avatarUrl?: string;
   /** Drives probation/notice rules (interns & contractors serve a shorter notice). */

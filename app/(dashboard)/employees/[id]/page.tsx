@@ -192,6 +192,25 @@ export default function EmployeeDetailPage() {
   };
   const openExitCase = () => router.push(`/offboarding/${employee.id}`);
 
+  // Deactivating is a standalone status change — unlike "Start offboarding"
+  // (above), it does not open an exit case or leave this page: no notice
+  // period, no Offboarding entry, just the employee's own status flipped.
+  const deactivateNow = () => {
+    toast.confirm({
+      title: `Deactivate ${employee.fullName}?`,
+      description: 'Reason: Deactivate. This marks them as Deactivated — no exit case or notice period is started.',
+      confirmLabel: 'Deactivate',
+      onConfirm: () =>
+        update.mutate(
+          { ...employee, status: 'Deactivated' },
+          {
+            onSuccess: () => toast.success(`${employee.fullName} deactivated.`),
+            onError: () => toast.error('Could not deactivate — try again.'),
+          },
+        ),
+    });
+  };
+
   // If this employee was converted from an onboarding candidate, deleting them
   // must not leave that candidate's onboarding record dangling on a deleted
   // employee id — revert its conversion tag so it shows back as "Pending" and
@@ -222,7 +241,7 @@ export default function EmployeeDetailPage() {
   const statusTone =
     employee.status === 'Active'
       ? 'bg-emerald-50 text-emerald-600'
-      : employee.status === 'Offboarded'
+      : employee.status === 'Offboarded' || employee.status === 'Deactivated'
         ? 'bg-red-50 text-red-600'
         : 'bg-yellow-50 text-yellow-600';
 
@@ -341,15 +360,15 @@ export default function EmployeeDetailPage() {
                   )}
                 </div>
                 <div className="flex flex-wrap items-center justify-end gap-2">
-                  {/* Default on for Active. Switching off starts the same notice-period
-                      flow as "Start offboarding" — a one-way trigger into the exit case,
-                      not a reversible status switch, so it stays off/disabled once the
-                      employee is no longer Active (re-activating has its own exit-case
-                      flow via delete/complete, not this toggle). */}
+                  {/* Default on for Active. Switching off just flips the status to
+                      Deactivated — no exit case, no notice period, stays on this page.
+                      A one-way trigger, not a reversible switch, so it stays off/
+                      disabled once the employee is no longer Active (re-activating
+                      isn't part of this toggle). */}
                   <Switch
                     checked={employee.status === 'Active'}
-                    disabled={employee.status !== 'Active' || initiateOffboarding.isPending}
-                    onCheckedChange={() => startResign()}
+                    disabled={employee.status !== 'Active' || update.isPending}
+                    onCheckedChange={() => deactivateNow()}
                     aria-label={employee.status === 'Active' ? `Deactivate ${employee.fullName}` : `${employee.fullName} is not active`}
                   />
                   <span className={`rounded-full px-2.5 py-1 font-mono text-[10px] font-bold ${statusTone}`}>

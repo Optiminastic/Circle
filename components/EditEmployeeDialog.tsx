@@ -132,6 +132,7 @@ export function EditEmployeeDialog({ open, employee, onClose, onSave }: EditEmpl
                 <option value="On Leave">On Leave</option>
                 <option value="Suspended">Suspended</option>
                 <option value="Offboarded">Offboarded</option>
+                <option value="Deactivated">Deactivated</option>
               </Select>
             </div>
             <div className="space-y-1">
