@@ -1004,6 +1004,14 @@ export interface AppointmentLetterData {
   updatedAt?: string;
 }
 
+/** The company salary account (Kotak) HR opens for a joiner. */
+export interface SalaryAccountDetails {
+  holderName: string;
+  bankName: string;
+  accountNumber: string;
+  ifsc: string;
+}
+
 /** Which onboarding path this person follows. See lib/onboarding-track.ts for
  *  the step tables; interns get one letter, no appointment letter, a plain
  *  joining-date email and a mailbox but no company laptop. */
@@ -1046,6 +1054,10 @@ export interface OnboardingChecklist {
    *  not yet). Shown beside the stepper, not as a step: it does not gate
    *  joining. Exported to Avora, which uses it to pick the payroll account. */
   salaryAccountCreatedAt?: string | null;
+  /** The company salary account's details, entered on the same card. Avora
+   *  copies them into the person's salary account (Circle's copy wins once
+   *  set; a blank field never clears Avora's). */
+  salaryAccount?: SalaryAccountDetails | null;
 
   // Post-verification email sequence (ISO timestamps; undefined = not yet done).
   /** Job-offer email (offer details) sent to the candidate. */

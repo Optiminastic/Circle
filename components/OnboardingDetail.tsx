@@ -233,6 +233,7 @@ export function OnboardingDetail({ checklist, onAddEmployeeTrigger }: Onboarding
           candidateId={checklist.candidateId}
           candidateName={checklist.candidateName}
           createdAt={checklist.salaryAccountCreatedAt}
+          account={checklist.salaryAccount}
         />
       </div>
     </div>

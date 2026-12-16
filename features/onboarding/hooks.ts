@@ -2,7 +2,13 @@
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { BUDDY_RESOURCE_LINKS } from '@/lib/onboarding-email-templates';
-import { AppointmentLetterData, Candidate, OfferLetterData, OnboardingChecklist } from '@/types';
+import {
+  AppointmentLetterData,
+  Candidate,
+  OfferLetterData,
+  OnboardingChecklist,
+  SalaryAccountDetails,
+} from '@/types';
 import { repositories } from '@/lib/api/repositories';
 import { qk } from '@/lib/query/keys';
 import { jobForCandidate } from '@/features/jobs/hooks';
@@ -404,10 +410,23 @@ export function useOnboardingEmails() {
     onSuccess: invalidate,
   });
 
+  // The company salary account's details. Saving them also marks the account
+  // as created. Avora copies them into the person's salary account on its next
+  // sync, and payroll pays there.
+  const saveSalaryAccount = useMutation({
+    mutationFn: ({ candidateId, account }: { candidateId: string; account: SalaryAccountDetails }) =>
+      repositories.onboarding.patch(candidateId, {
+        salaryAccount: account,
+        salaryAccountCreatedAt: new Date().toISOString(),
+      } as unknown as Partial<OnboardingChecklist>),
+    onSuccess: invalidate,
+  });
+
   return {
     send,
     sendComposed,
     setSalaryAccountCreated,
+    saveSalaryAccount,
     markOfferSigned,
     markAppointmentSigned,
     markInternshipSigned,
