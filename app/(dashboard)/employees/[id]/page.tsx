@@ -43,6 +43,7 @@ import { DocumentsPanel } from '@/components/DocumentsPanel';
 import { useDocuments } from '@/features/documents/hooks';
 import { documentPreviewUrl } from '@/lib/api/documents';
 import { DatePicker } from '@/components/ui/date-picker';
+import { Switch } from '@/components/ui/switch';
 import { AvatarUploader } from '@/components/AvatarUploader';
 import { EditEmployeeDialog } from '@/components/EditEmployeeDialog';
 import { RequestEmployeeDocsModal } from '@/components/RequestEmployeeDocsModal';
@@ -340,6 +341,17 @@ export default function EmployeeDetailPage() {
                   )}
                 </div>
                 <div className="flex flex-wrap items-center justify-end gap-2">
+                  {/* Default on for Active. Switching off starts the same notice-period
+                      flow as "Start offboarding" — a one-way trigger into the exit case,
+                      not a reversible status switch, so it stays off/disabled once the
+                      employee is no longer Active (re-activating has its own exit-case
+                      flow via delete/complete, not this toggle). */}
+                  <Switch
+                    checked={employee.status === 'Active'}
+                    disabled={employee.status !== 'Active' || initiateOffboarding.isPending}
+                    onCheckedChange={() => startResign()}
+                    aria-label={employee.status === 'Active' ? `Deactivate ${employee.fullName}` : `${employee.fullName} is not active`}
+                  />
                   <span className={`rounded-full px-2.5 py-1 font-mono text-[10px] font-bold ${statusTone}`}>
                     {employee.status}
                   </span>
