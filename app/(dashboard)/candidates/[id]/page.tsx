@@ -412,6 +412,25 @@ export default function CandidateDetailPage() {
     onError: () => toast.error('Could not save the grade — try again.'),
   });
 
+  // Give the candidate another 48 hours on the exact same link, instead of
+  // starting a fresh send — the backend enforces expiresAt fail-closed
+  // (see culture_fit_public.py), so once it's past, only HR can extend it.
+  // Declared here (not next to openSendCultureFit/confirmSendCultureFit
+  // below) for the same reason as emailLog/stageEmailCount just below: every
+  // hook must run unconditionally, before the isLoading/!candidate early
+  // returns a few lines down.
+  const reactivateCultureFit = useMutation({
+    mutationFn: async (invite: TestInvite) =>
+      repositories.testInvites.patch(invite.id, {
+        expiresAt: new Date(Date.now() + 48 * 60 * 60_000).toISOString(),
+      }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: qk.testInvites.all });
+      toast.success('Link reactivated — valid for another 48 hours.');
+    },
+    onError: () => toast.error('Could not reactivate the link — try again.'),
+  });
+
   // Hooks must run unconditionally on every render - these two used to sit
   // AFTER the isLoading/isError/!candidate early returns below, so the
   // component called fewer hooks while loading than once `candidate`
@@ -1314,6 +1333,25 @@ export default function CandidateDetailPage() {
 
     if (label === 'Culture-fit') {
       if (!cultureFitInvite) return empty('Not sent yet — available once the physical interview is accepted.');
+      const cultureFitExpired =
+        !cultureFitDone && !!cultureFitInvite.expiresAt && new Date(cultureFitInvite.expiresAt) < new Date();
+      if (cultureFitExpired)
+        return (
+          <div className="space-y-2">
+            <p className="text-[12px] text-gray-500">
+              Link to {cultureFitInvite.email} expired {fmtDateTime(cultureFitInvite.expiresAt)} — the candidate
+              hasn't answered yet.
+            </p>
+            <button
+              onClick={() => reactivateCultureFit.mutate(cultureFitInvite)}
+              disabled={reactivateCultureFit.isPending}
+              className="inline-flex items-center gap-1.5 rounded-md border border-line-strong bg-surface px-2.5 py-1 text-[11px] font-semibold text-gray-700 transition hover:bg-surface-sunken disabled:opacity-50"
+            >
+              <RotateCcw size={12} className={reactivateCultureFit.isPending ? 'animate-spin' : ''} />
+              Reactivate link
+            </button>
+          </div>
+        );
       if (!cultureFitDone)
         return empty(`Questionnaire sent to ${cultureFitInvite.email} — awaiting the candidate's answers.`);
       const answers = cultureFitInvite.answers ?? {};
