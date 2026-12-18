@@ -18,6 +18,11 @@ export function sendScheduleEmail(input: {
   type: ScheduleType;
   dateTimeIso: string;
   notes?: string;
+  // The backend re-reads the candidate by this id and blocks the send if `to`
+  // doesn't match their current email on file (a recycled/collided candidate
+  // id can carry a stale email) — see the 2026-12 ID-collision incident.
+  // Omit only for non-candidate sends (e.g. employee/offboarding emails).
+  candidateId?: string;
 }): Promise<ScheduleEmailResult> {
   return http.post<ScheduleEmailResult>('/notifications/schedule-email', input);
 }
@@ -67,6 +72,8 @@ export function sendCustomEmail(input: {
   attachmentName?: string;
   attachmentBase64?: string;
   attachmentType?: string;
+  // See sendScheduleEmail above — omit only for non-candidate sends.
+  candidateId?: string;
 }): Promise<ScheduleEmailResult> {
   return http.post<ScheduleEmailResult>('/notifications/custom-email', input);
 }
@@ -82,6 +89,8 @@ export function sendTestEmail(input: {
   durationMin?: number;
   dateTimeIso?: string;
   salary?: string;
+  // See sendScheduleEmail above — omit only for non-candidate sends.
+  candidateId?: string;
 }): Promise<ScheduleEmailResult> {
   return http.post<ScheduleEmailResult>('/notifications/test-email', input);
 }

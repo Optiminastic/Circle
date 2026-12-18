@@ -591,6 +591,7 @@ export default function CandidateDetailPage() {
         subject: mail.subject,
         body: mail.body,
         fromNotification: mail.kind === 'reject',
+        candidateId: candidate.id,
       });
       if (res.sent) {
         // The header Reject also marks the candidate rejected at whatever stage
@@ -1425,6 +1426,7 @@ export default function CandidateDetailPage() {
       candidateName: candidate.fullName,
       template: 'offer_selected',
       position,
+      candidateId: candidate.id,
     })
       .then(res => {
         if (res.sent) {
@@ -1465,6 +1467,7 @@ export default function CandidateDetailPage() {
       candidateName: candidate.fullName,
       template: 'offer_shortlisted',
       position,
+      candidateId: candidate.id,
     })
       .then(res => {
         if (res.sent) {
@@ -1555,6 +1558,7 @@ export default function CandidateDetailPage() {
         subject: decisionSubject,
         body: decisionBody,
         fromNotification: !isAccept,
+        candidateId: candidate.id,
       });
       repositories.sentEmails
         .create({
@@ -1683,6 +1687,7 @@ export default function CandidateDetailPage() {
         subject: r.subject,
         body: r.body,
         links: r.links,
+        candidateId: candidate.id,
         ...(r.attachment
           ? {
               attachmentName: r.attachment.name,
@@ -1802,6 +1807,7 @@ export default function CandidateDetailPage() {
         subject: r.candidateSubject!,
         body: r.candidateBody!,
         links: [],
+        candidateId: candidate.id,
       });
       candidateSent = res.sent;
       logSentEmail(r.candidateEmail!, 'Culture-fit questionnaire invite', r.candidateSubject!, res.sent);
@@ -2383,6 +2389,7 @@ export default function CandidateDetailPage() {
           to: candidate.email,
           subject: tpl?.subject ?? `Your interview (online) — ${position} — ${BRAND.company}`,
           body: tpl?.body ?? '',
+          candidateId: candidate.id,
         })
           .then(r =>
             repositories.sentEmails

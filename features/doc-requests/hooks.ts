@@ -225,6 +225,7 @@ export function useDocRequestMutations() {
           template: 'doc_request',
           testUrl: link,
           position: input.role,
+          candidateId: input.candidateId,
         }).catch(() => ({ sent: false, reason: undefined } as { sent: boolean; reason?: string }));
         emailed = res.sent;
         emailReason = res.reason;
