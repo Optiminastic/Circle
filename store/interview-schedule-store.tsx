@@ -266,6 +266,7 @@ export function InterviewScheduleProvider({ children }: { children: React.ReactN
               attendees,
               eventUid: existing.id,
               noCc: true,
+              candidateId: c.id,
             });
             emailStatus = r.sent ? 'Sent' : 'Failed';
           } catch {
@@ -532,6 +533,7 @@ export function InterviewScheduleProvider({ children }: { children: React.ReactN
             subject: input.emailSubject,
             body: input.emailBody,
             noCc: true,
+            candidateId: c.id,
             ...eventFields,
           });
           emailStatus = r.sent ? 'Sent' : 'Failed';

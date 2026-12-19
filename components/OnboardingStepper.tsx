@@ -959,6 +959,7 @@ export function OnboardingStepper({ checklist }: OnboardingStepperProps) {
         subject,
         body,
         links: [{ label: linkLabel, url: `${window.location.origin}${uploadPath(request.id)}` }],
+        candidateId: request.candidateId,
       });
       if (res.sent) toast.success(`Re-upload request sent to ${to}.`);
       else if (res.reason === 'not_configured')
@@ -1257,7 +1258,7 @@ export function OnboardingStepper({ checklist }: OnboardingStepperProps) {
     }
     setSendingValidate(true);
     try {
-      const res = await sendCustomEmail({ to, subject, body });
+      const res = await sendCustomEmail({ to, subject, body, candidateId: candidate?.id });
       if (res.sent) toast.success(`Sent to ${to}.`);
       else if (res.reason === 'not_configured') toast.info('Email not sent — SMTP is not configured.');
       else toast.info('The email could not be sent.');

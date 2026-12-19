@@ -173,6 +173,7 @@ export function ScheduleProvider({ children }: { children: React.ReactNode }) {
       type,
       dateTimeIso: dateTime,
       notes: notes || undefined,
+      candidateId: p.candidateId,
     })
       .then(res => emailToast(res, `Appointment emailed to ${p.candidateName}.`))
       .catch(() => toast.error('Scheduled, but sending the appointment email failed.'));
@@ -208,6 +209,7 @@ export function ScheduleProvider({ children }: { children: React.ReactNode }) {
         position,
         durationMin: IQ_DURATION_MIN,
         dateTimeIso: dateTime,
+        candidateId: p.candidateId,
       })
         .then(res => {
           emailToast(res, `Test link emailed to ${p.candidateName}.`);
@@ -247,6 +249,7 @@ export function ScheduleProvider({ children }: { children: React.ReactNode }) {
         position,
         durationMin: ASSESSMENT_DURATION_MIN,
         dateTimeIso: dateTime,
+        candidateId: p.candidateId,
       })
         .then(res => {
           emailToast(res, `Assessment link emailed to ${p.candidateName}.`);

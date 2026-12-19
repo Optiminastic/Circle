@@ -149,6 +149,7 @@ export function useOnboardingEmails() {
           template: input.kind as TestEmailTemplate,
           position: input.role,
           salary: input.salary,
+          candidateId: input.candidateId,
         }).catch(() => ({ sent: false, reason: undefined } as { sent: boolean; reason?: string }));
         emailed = res.sent;
         emailReason = res.reason;
@@ -201,6 +202,7 @@ export function useOnboardingEmails() {
           attachmentName: input.attachment?.name,
           attachmentBase64: input.attachment?.base64,
           attachmentType: input.attachment?.type,
+          candidateId: input.candidateId,
         }).catch(() => ({ sent: false, reason: undefined } as { sent: boolean; reason?: string }));
         emailed = res.sent;
         emailReason = res.reason;
