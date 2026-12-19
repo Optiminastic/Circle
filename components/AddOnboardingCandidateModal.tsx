@@ -19,6 +19,7 @@ import { EditableSelect } from '@/components/ui/editable-select';
 import { FileDropzone, PickedFile } from '@/components/ui/file-dropzone';
 import { useToast } from '@/components/Toaster';
 import { Candidate, Job } from '@/types';
+import { allocateCandidateCode } from '@/lib/api/resource-codes';
 
 interface Props {
   /** Already filtered to Open job postings. */
@@ -57,10 +58,11 @@ export function AddOnboardingCandidateModal({ jobs, pending, onSubmit, onClose }
   const toast = useToast();
   const [form, setForm] = useState(EMPTY);
   const [resume, setResume] = useState<PickedFile | null>(null);
+  const [allocating, setAllocating] = useState(false);
   const set = <K extends keyof typeof EMPTY>(key: K, value: (typeof EMPTY)[K]) =>
     setForm(prev => ({ ...prev, [key]: value }));
 
-  const submit = (e: React.FormEvent) => {
+  const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     const missing: string[] = [];
     if (!form.fullName.trim()) missing.push('Full name');
@@ -75,9 +77,20 @@ export function AddOnboardingCandidateModal({ jobs, pending, onSubmit, onClose }
       return;
     }
 
+    setAllocating(true);
+    let candidateId: string;
+    try {
+      ({ code: candidateId } = await allocateCandidateCode());
+    } catch {
+      toast.error('Could not reserve a candidate id. Please try again.');
+      setAllocating(false);
+      return;
+    }
+    setAllocating(false);
+
     const job = jobs.find(j => j.title === form.appliedRole);
     const candidate: Candidate = {
-      id: `CAN-${Math.floor(100 + Math.random() * 900)}`,
+      id: candidateId,
       fullName: form.fullName.trim(),
       email: form.email.trim(),
       phone: form.phone.trim(),
@@ -327,11 +340,11 @@ export function AddOnboardingCandidateModal({ jobs, pending, onSubmit, onClose }
           </div>
 
           <DialogFooter className="shrink-0 border-t border-border px-6 py-4">
-            <Button type="button" variant="outline" onClick={onClose} disabled={pending}>
+            <Button type="button" variant="outline" onClick={onClose} disabled={pending || allocating}>
               Cancel
             </Button>
-            <Button type="submit" disabled={pending}>
-              {pending ? 'Adding…' : 'Add to onboarding'}
+            <Button type="submit" disabled={pending || allocating}>
+              {pending || allocating ? 'Adding…' : 'Add to onboarding'}
             </Button>
           </DialogFooter>
         </form>

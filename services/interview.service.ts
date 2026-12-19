@@ -8,9 +8,9 @@ export interface ScheduleInput {
   mode: string;
 }
 
-export function buildScheduledInterview(candidate: Candidate, input: ScheduleInput): Interview {
+export function buildScheduledInterview(id: string, candidate: Candidate, input: ScheduleInput): Interview {
   return {
-    id: randomId('INT'),
+    id,
     candidateId: candidate.id,
     candidateName: candidate.fullName,
     appliedRole: candidate.appliedRole,
