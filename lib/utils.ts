@@ -17,10 +17,13 @@ export const capitalizeFirst = (s: string): string =>
   s ? s.charAt(0).toUpperCase() + s.slice(1) : s;
 
 /** Short display id for records whose id is not a cross-system key (assets,
- *  credentials). NOT safe for employee codes: it draws at random with no
- *  uniqueness check, and an employee code is the primary key of the `employees`
- *  table, so a collision overwrites a real person. Employee codes come from
- *  `allocateEmployeeCode()` (a Postgres sequence) instead. */
+ *  credentials, embedded log entries). NOT safe for a record whose id is the
+ *  primary key of its own table: it draws at random with no uniqueness check,
+ *  so a collision silently overwrites an existing row. Employee, candidate,
+ *  interview and job ids come from `allocateEmployeeCode()` /
+ *  `allocateCandidateCode()` / `allocateInterviewCode()` / `allocateJobCode()`
+ *  (Postgres sequences) instead — see lib/api/employee-codes.ts and
+ *  lib/api/resource-codes.ts. */
 export const randomId = (prefix: string, span = 900, base = 100): string =>
   `${prefix}-${Math.floor(base + Math.random() * span)}`;
 

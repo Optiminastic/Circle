@@ -64,6 +64,7 @@ import { useJobsSearch } from '@/features/jobs/hooks';
 import { useDebouncedValue } from '@/lib/use-debounced-value';
 import { PageLoading } from '@/components/PageLoading';
 import { QueryError } from '@/components/ui/query-error';
+import { allocateJobCode } from '@/lib/api/resource-codes';
 import {
   Table,
   THead,
@@ -157,6 +158,7 @@ export function JobListView({
   const org = useOrgSettings();
   const [showAddForm, setShowAddForm] = useState(false);
   const [editingJob, setEditingJob] = useState<Job | null>(null);
+  const [allocatingId, setAllocatingId] = useState(false);
   const [form, setForm] = useState(EMPTY_FORM);
   const [copiedId, setCopiedId] = useState<string | null>(null);
 
@@ -299,7 +301,7 @@ export function JobListView({
     }
   };
 
-  const handleCreate = (e: React.FormEvent) => {
+  const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault();
 
     // Every field is compulsory — block publishing until they're all filled.
@@ -357,8 +359,18 @@ export function JobListView({
       onUpdateJob({ ...editingJob, ...fields });
       toast.success(`"${fields.title}" updated.`);
     } else {
+      setAllocatingId(true);
+      let jobId: string;
+      try {
+        ({ code: jobId } = await allocateJobCode());
+      } catch {
+        toast.error('Could not reserve a job id. Please try again.');
+        setAllocatingId(false);
+        return;
+      }
+      setAllocatingId(false);
       onCreateJob({
-        id: `JOB-${Math.floor(1000 + Math.random() * 9000)}`,
+        id: jobId,
         ...fields,
         status: 'Open',
         postedBy: 'HR Specialist',
@@ -1307,7 +1319,9 @@ export function JobListView({
               <Button type="button" variant="outline" onClick={() => setShowAddForm(false)}>
                 Cancel
               </Button>
-              <Button type="submit">{editingJob ? 'Save changes' : 'Publish Job & Get Link'}</Button>
+              <Button type="submit" disabled={allocatingId}>
+                {allocatingId ? 'Reserving id…' : editingJob ? 'Save changes' : 'Publish Job & Get Link'}
+              </Button>
             </DialogFooter>
           </form>
         </DialogContent>

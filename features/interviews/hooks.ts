@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Candidate, Interview } from '@/types';
 import { repositories } from '@/lib/api/repositories';
 import { pushCalendarEvent } from '@/lib/api/calendar';
+import { allocateInterviewCode } from '@/lib/api/resource-codes';
 import { qk } from '@/lib/query/keys';
 import { listOps } from '@/lib/query/optimistic';
 import { optimisticOptions } from '@/lib/query/mutations';
@@ -61,7 +62,8 @@ export function useInterviewMutations() {
 
   const schedule = useMutation({
     mutationFn: async ({ candidate, input }: { candidate: Candidate; input: ScheduleInput }) => {
-      const interview = buildScheduledInterview(candidate, input);
+      const { code: interviewId } = await allocateInterviewCode();
+      const interview = buildScheduledInterview(interviewId, candidate, input);
       await repositories.interviews.create(interview);
       await repositories.sentEmails.create(buildInterviewInviteEmail(candidate, input.round));
 

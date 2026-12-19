@@ -13,6 +13,7 @@ import { fetchRenderedTemplate } from '@/features/email-templates/hooks';
 import { BRAND } from '@/lib/brand';
 import { HR_EMAIL } from '@/lib/config';
 import { randomId, nowISO } from '@/lib/utils';
+import { allocateInterviewCode } from '@/lib/api/resource-codes';
 import {
   InterviewScheduleModal,
   BusyInterview,
@@ -360,7 +361,14 @@ export function InterviewScheduleProvider({ children }: { children: React.ReactN
     // invitation never duplicates the interview record or the calendar event.
     let session = sessionRef.current;
     if (!session || session.candidateId !== c.id) {
-      const id = randomId('INT');
+      let id: string;
+      try {
+        ({ code: id } = await allocateInterviewCode());
+      } catch {
+        setSending(false);
+        toast.error('Could not reserve an interview id — please try again.', { position: 'top-center' });
+        return;
+      }
 
       const interview: Interview = {
         id,

@@ -17,6 +17,7 @@ import { usePagination } from '@/lib/use-pagination';
 import { Pagination } from '@/components/ui/pagination';
 import { useQueryClient } from '@tanstack/react-query';
 import { Candidate } from '../types';
+import { allocateCandidateCode } from '@/lib/api/resource-codes';
 import { CandidateStatusHover } from '@/components/StatusHoverCard';
 import { useUiStore } from '@/store/ui-store';
 import { useOrgSettings } from '@/store/org-settings';
@@ -308,6 +309,7 @@ export function CandidateListView({
   // New Candidate Modal Form state
   const [showAddForm, setShowAddForm] = useState(false);
   const [resume, setResume] = useState<PickedFile | null>(null);
+  const [allocatingId, setAllocatingId] = useState(false);
   // The manually-added candidate currently being edited (null = closed).
   const [editCand, setEditCand] = useState<Candidate | null>(null);
   // The candidate an AI interview is being started for (null = closed).
@@ -456,7 +458,7 @@ export function CandidateListView({
     });
   };
 
-  const handleCreate = (e: React.FormEvent) => {
+  const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!newCand.fullName || !newCand.email) {
       toast.error('Full name and contact email are required.');
@@ -475,12 +477,23 @@ export function CandidateListView({
       return;
     }
 
+    setAllocatingId(true);
+    let candidateId: string;
+    try {
+      ({ code: candidateId } = await allocateCandidateCode());
+    } catch {
+      toast.error('Could not reserve a candidate id. Please try again.');
+      setAllocatingId(false);
+      return;
+    }
+    setAllocatingId(false);
+
     // Tie the candidate to the open posting they're applied against, so they
     // surface under that role's applicants and its counter updates too.
     const postedJob = jobs.find(j => j.title === newCand.appliedRole && j.status === 'Open');
 
     const created: Candidate = {
-      id: `CAN-${Math.floor(100 + Math.random() * 900)}`, 
+      id: candidateId,
       fullName: newCand.fullName,
       email: newCand.email,
       phone: newCand.phone,
@@ -1260,7 +1273,9 @@ export function CandidateListView({
               <Button type="button" variant="outline" onClick={() => setShowAddForm(false)}>
                 Back
               </Button>
-              <Button type="submit">Register Candidate Profile</Button>
+              <Button type="submit" disabled={allocatingId}>
+                {allocatingId ? 'Reserving id…' : 'Register Candidate Profile'}
+              </Button>
             </DialogFooter>
           </form>
         </DialogContent>
